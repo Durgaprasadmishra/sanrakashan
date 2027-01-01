@@ -1,0 +1,1360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sanrakshan — Clinical Emergency Identification Console</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            navy: '#0F172A',
+            tealc: '#0D9488',
+            crimson: '#DC2626',
+            triage: '#D97706',
+            emeraldc: '#059669',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Glassmorphism utility */
+    .glass-bar {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+
+    }
+
+    /* Smooth stage reveal */
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .stage-anim {
+      animation: fadeSlide 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Camera scanning laser */
+    @keyframes laserSweep {
+      0% { top: 10%; opacity: 0.25; }
+      50% { top: 88%; opacity: 0.95; }
+      100% { top: 10%; opacity: 0.25; }
+    }
+    .scan-laser {
+      animation: laserSweep 2.4s ease-in-out infinite;
+    }
+
+    /* Pulse ring for live status / map pins */
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.9; }
+      100% { transform: scale(2.3); opacity: 0; }
+    }
+    .pulse-ring {
+      transform-origin: center;
+      animation: pulseRing 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
+
+    /* Route dash animation */
+    @keyframes routeFlow {
+      to { stroke-dashoffset: -24; }
+    }
+    .route-flow {
+      stroke-dasharray: 8 4;
+      animation: routeFlow 1s linear infinite;
+    }
+
+    /* Lock blur for clinical card */
+    .clinical-blur {
+      filter: blur(10px);
+      user-select: none;
+      pointer-events: none;
+      transition: filter 0.35s ease;
+    }
+    .clinical-clear {
+      filter: blur(0);
+      transition: filter 0.35s ease;
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+
+  <!-- ===================================================================== -->
+  <!-- PERSISTENT TOP NAVIGATION & STEPPER                                   -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-40 glass-bar border-b border-slate-200/90">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3 min-w-0">
+        <button id="brandHomeBtn" type="button" class="flex items-center gap-2.5 text-left focus:outline-none cursor-pointer">
+          <div class="w-9 h-9 rounded-xl bg-navy text-white flex items-center justify-center shadow-sm border border-slate-700">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="text-teal-400">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              <path d="M12 8v8M8 12h8"/>
+            </svg>
+          </div>
+          <div class="leading-tight">
+            <div class="flex items-center gap-2">
+              <span class="font-extrabold text-[17px] tracking-tight text-navy">Sanrakshan</span>
+              <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                DEMO / MOCK DATA
+              </span>
+            </div>
+            <p class="hidden sm:block text-[11px] text-slate-500 font-medium">Golden-Hour ER &amp; 108 Triage Console • Bhubaneswar</p>
+          </div>
+        </button>
+      </div>
+
+      <!-- Right Status Controls -->
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <!-- Active Role Chip -->
+        <div id="headerRoleChip" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+          <i class="fa-solid fa-user-shield text-tealc"></i>
+          <span>Role: Unauthenticated</span>
+        </div>
+
+        <!-- Live Connectivity Pill -->
+        <button
+          id="netStatusBtn"
+          type="button"
+          class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold transition-all border cursor-pointer bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+          title="Toggle between 4G/5G Cloud Sync and Offline Dead-Zone SQLite Queue"
+        >
+          <span id="netPulseDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="netStatusText" class="hidden sm:inline">Online • 4G/5G Cloud Sync</span>
+          <span id="netStatusShort" class="sm:hidden">Online</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 4-Step Workflow Stepper -->
+    <div class="border-t border-slate-200/80 bg-white/70">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-between gap-2 overflow-x-auto">
+        <nav class="flex items-center gap-1.5 sm:gap-2 text-xs font-semibold whitespace-nowrap" aria-label="Workflow Steps">
+          <button data-step="1" class="stepper-btn px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer">
+            <span class="step-num w-5 h-5 rounded-md flex items-center justify-center font-mono text-[11px] font-bold">1</span>
+            <span>Secure Auth &amp; RBAC</span>
+          </button>
+          <i class="fa-solid fa-chevron-right text-[10px] text-slate-300"></i>
+          <button data-step="2" class="stepper-btn px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer">
+            <span class="step-num w-5 h-5 rounded-md flex items-center justify-center font-mono text-[11px] font-bold">2</span>
+            <span>Edge Capture &amp; Queue</span>
+          </button>
+          <i class="fa-solid fa-chevron-right text-[10px] text-slate-300"></i>
+          <button data-step="3" class="stepper-btn px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer">
+            <span class="step-num w-5 h-5 rounded-md flex items-center justify-center font-mono text-[11px] font-bold">3</span>
+            <span>Verify &amp; Golden-Hour Card</span>
+          </button>
+          <i class="fa-solid fa-chevron-right text-[10px] text-slate-300"></i>
+          <button data-step="4" class="stepper-btn px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer">
+            <span class="step-num w-5 h-5 rounded-md flex items-center justify-center font-mono text-[11px] font-bold">4</span>
+            <span>Family SOS &amp; Live Map</span>
+          </button>
+        </nav>
+
+        <div class="hidden lg:flex items-center gap-2 text-[11px] font-mono text-slate-500">
+          <span class="inline-block w-1.5 h-1.5 rounded-full bg-tealc"></span>
+          <span>KIMS ER Node: BBSR-01</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Container -->
+  <div id="toastStack" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN WORKSPACE                                                        -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8"
+
+    <!-- ================================================================= -->
+    <!-- STAGE 1: SECURE AUTH & RBAC GATE                                  -->
+    <!-- ================================================================= -->
+    <section id="stage-1" class="stage-view stage-anim">
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+        <!-- Left Clinical Telemetry Branding -->
+        <div class="lg:col-span-5 bg-navy text-white p-8 sm:p-10 flex flex-col justify-between relative overflow-hidden">
+          <div class="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-teal-500/15 blur-3xl pointer-events-none"></div>
+          <div class="absolute -left-16 -bottom-16 w-64 h-64 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none"></div>
+
+          <div class="relative z-10 space-y-6">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-mono font-semibold text-teal-300">
+              <span class="w-1.5 h-1.5 rounded-full bg-teal-400 animate-pulse"></span>
+              60-MIN GOLDEN HOUR PROTOCOL
+            </div>
+
+            <div>
+              <h1 class="text-3xl sm:text-4xl font-black tracking-tight leading-tight">
+                Clinical identity triage when every second counts.
+              </h1>
+              <p class="text-slate-300 text-sm leading-relaxed mt-3">
+                Offline-first biometric identification, strict role-based access control, and automated regional family escalation built for Odisha emergency corridors.
+              </p>
+            </div>
+
+            <div class="space-y-3 pt-2">
+              <div class="flex items-start gap-3 p-3.5 rounded-2xl bg-white/5 border border-white/10">
+                <div class="w-8 h-8 rounded-lg bg-teal-500/20 text-teal-300 flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-clock text-sm"></i>
+                </div>
+                <div>
+                  <p class="text-sm font-bold text-white">60-min Golden Hour</p>
+                  
+                  border border-white/10">
+                <div class="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-300 flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-shield-halved text-sm"></i>
+                </div>
+                <div>
+                  <p class="text-sm font-bold text-white">DPDP Zero-PII Bystander Gate</p>
+                  <p class="text-xs text-slate-400">Public reporters never see clinical records, allergies, or phone numbers.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="relative z-10 mt-8 pt-6 border-t border-white/10 flex items-center justify-between text-[11px] font-mono text-slate-400">
+            <span>TLS 1.3 • AES-256</span>
+            <span>Odisha 108 Compatible</span>
+          </div>
+        </div>
+
+        <!-- Right Interactive Auth Form -->
+        <div class="lg:col-span-7 p-6 sm:p-10 flex flex-col justify-center">
+          <div class="max-w-xl w-full mx-auto space-y-6">
+            <div>
+              <h2 class="text-2xl font-extrabold text-navy tracking-tight">Secure Authentication &amp; RBAC Gate</h2>
+              <p class="text-sm text-slate-500 mt-1">Verify your responder identity and choose an access role to enter the triage console.</p>
+            </div>
+
+            <!-- Auth Method Tabs -->
+            <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200/80">
+              <button id="authTabOtp" type="button" class="py-2 px-3 rounded-lg text-sm font-bold transition-all bg-white text-navy shadow-sm cursor-pointer">
+                <i class="fa-solid fa-mobile-screen-button mr-1.5 text-tealc"></i> Mobile OTP
+              </button>
+              <button id="authTabAbha" type="button" class="py-2 px-3 rounded-lg text-sm font-bold transition-all text-slate-600 hover:text-navy cursor-pointer">
+                <i class="fa-solid fa-fingerprint mr-1.5 text-slate-400"></i> ABHA Health ID
+              </button>
+            </div>
+
+            <!-- Input + Send OTP -->
+            <div class="space-y-3">
+              <label id="authFieldLabel" for="authFieldInput" class="block text-xs font-bold uppercase tracking-wider text-slate-500">
+                Responder Mobile Number
+              </label>
+              <div class="flex flex-col sm:flex-row gap-2.5">
+                <input
+                  id="authFieldInput"
+                  type="text"
+                  value="+91 98610 44219"
+                  class="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-tealc/30 focus:border-tealc"
+                />
+                <button
+                  id="sendOtpActionBtn"
+                  type="button"
+                  class="px-5 py-2.5 rounded-xl bg-navy hover:bg-slate-800 text-white text-sm font-bold transition-all cursor-pointer shrink-0"
+                >
+                  Send OTP
+                </button>
+              </div>
+
+              <!-- Simulated 4-digit OTP box (revealed after Send OTP) -->
+              <div id="otpVerifyBox" class="hidden p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-slate-700">Enter 4-digit simulated OTP</span>
+                  <button id="demoFillOtpBtn" type="button" class="text-xs font-bold text-tealc hover:underline cursor-pointer">
+                    Instant Demo Fill (4821)
+                  </button>
+                </div>
+                <div class="flex items-center gap-2.5">
+                  <input id="otpDigit1" maxlength="1" class="otp-box w-12 h-11 text-center font-mono text-lg font-bold rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-tealc" value="" />
+                  <input id="otpDigit2" maxlength="1" class="otp-box w-12 h-11 text-center font-mono text-lg font-bold rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-tealc" value="" />
+                  <input id="otpDigit3" maxlength="1" class="otp-box w-12 h-11 text-center font-mono text-lg font-bold rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-tealc" value="" />
+                  <input id="otpDigit4" maxlength="1" class="otp-box w-12 h-11 text-center font-mono text-lg font-bold rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-tealc" value="" />
+                  <span id="otpVerifiedPill" class="hidden ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">
+                    <i class="fa-solid fa-check"></i> Verified
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Role Selection Cards -->
+            <div class="space-y-2.5">
+              <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Choose Responder Role</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <!-- Bystander -->
+                <button id="selectBystander" type="button" class="role-tile text-left p-4 rounded-2xl border-2 border-slate-200 bg-white hover:border-slate-300 transition-all cursor-pointer">
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="w-8 h-8 rounded-lg bg-amber-50 text-triage flex items-center justify-center">
+                      <i class="fa-solid fa-hand-holding-heart"></i>
+                    </span>
+                    <span class="role-radio w-4 h-4 rounded-full border-2 border-slate-300"></span>
+                  </div>
+                  <h3 class="text-sm font-extrabold text-navy">Bystander / Good Samaritan</h3>
+                  <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                    Zero-PII anonymous SOS reporting. <span class="font-semibold text-triage">Cannot view clinical records.</span>
+                  </p>
+                </button>
+
+                <!-- Hospital Staff / 108 EMT -->
+                <button id="selectHospital" type="button" class="role-tile text-left p-4 rounded-2xl border-2 border-tealc bg-teal-50/50 transition-all cursor-pointer">
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="w-8 h-8 rounded-lg bg-teal-100 text-tealc flex items-center justify-center">
+                      <i class="fa-solid fa-user-doctor"></i>
+                    </span>
+                    <span class="role-radio w-4 h-4 rounded-full border-4 border-tealc bg-white"></span>
+                  </div>
+                  <h3 class="text-sm font-extrabold text-navy">Verified Hospital Staff / 108 EMT</h3>
+                  <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                    Full ER verification &amp; Golden-Hour Card unlock with <span class="font-semibold text-tealc">audit logging.</span>
+                  </p>
+                </button>
+              </div>
+            </div>
+
+            <!-- Proceed CTA -->
+            <button
+              id="authProceedBtn"
+              type="button"
+              class="w-full py-3.5 px-6 rounded-xl bg-tealc hover:bg-teal-700 text-white font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <span id="authProceedLabel">Enter Edge Capture as Verified Hospital Staff</span>
+              <i class="fa-solid fa-arrow-right"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- STAGE 2: EDGE CAPTURE & OFFLINE QUEUE                             -->
+    <!-- ================================================================= -->
+    <section id="stage-2" class="stage-view hidden stage-anim space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <p class="text-xs font-mono font-bold uppercase tracking-wider text-tealc">Stage 2 / 4 • Edge Capture &amp; Queue</p>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-navy tracking-tight">Biometric Scan &amp; Offline Resilience</h2>
+        </div>
+
+        <!-- Mode Toggle: Face vs QR -->
+        <div class="inline-flex p-1 bg-white border border-slate-200 rounded-xl shadow-sm self-start sm:self-auto">
+          <button id="modeFaceBtn" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-navy text-white transition-all cursor-pointer">
+            <i class="fa-solid fa-expand mr-1.5"></i> 512-D Face Scan (ArcFace)
+          </button>
+          <button id="modeQrBtn" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 transition-all cursor-pointer">
+            <i class="fa-solid fa-qrcode mr-1.5"></i> Physical QR Fallback
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left: Realistic Camera Viewfinder -->
+        <div class="lg:col-span-8 space-y-4">
+          <div class="bg-slate-900 rounded-3xl p-4 sm:p-5 border border-slate-800 shadow-lg">
+            <!-- Top Telemetry Bar inside Viewfinder -->
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3 text-[11px] font-mono">
+              <div id="vfNetIndicator" class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                <span>4G/5G CLOUD SYNC ACTIVE</span>
+              </div>
+              <div class="text-slate-400">
+                <span>NODE: KIMS-EMT-04</span>
+                <span class="mx-2">|</span>
+                <span id="vfLatency">LAT: 142ms</span>
+              </div>
+            </div>
+
+            <!-- Viewport -->
+            <div class="relative w-full h-80 sm:h-[400px] rounded-2xl bg-gradient-to-b from-slate-800 to-slate-950 border border-slate-700 overflow-hidden flex items-center justify-center">
+              <!-- Corner Brackets -->
+              <div class="absolute top-5 left-5 w-7 h-7 border-t-2 border-l-2 border-teal-400 rounded-tl-md"></div>
+              <div class="absolute top-5 right-5 w-7 h-7 border-t-2 border-r-2 border-teal-400 rounded-tr-md"></div>
+              <div class="absolute bottom-5 left-5 w-7 h-7 border-b-2 border-l-2 border-teal-400 rounded-bl-md"></div>
+              <div class="absolute bottom-5 right-5 w-7 h-7 border-b-2 border-r-2 border-teal-400 rounded-br-md"></div>
+
+              <!-- Animated Laser -->
+              <div id="vfLaser" class="absolute left-8 right-8 h-0.5 bg-gradient-to-r from-transparent via-teal-400 to-transparent shadow-[0_0_12px_#2dd4bf] scan-laser"></div>
+
+              <!-- Face Scan Overlay -->
+              <div id="vfFaceOverlay" class="flex flex-col items-center justify-center">
+                <div id="vfOvalFrame" class="w-44 h-60 sm:w-52 sm:h-68 rounded-[50%] border-2 border-emerald-400 shadow-[0_0_30px_rgba(16,185,129,0.2)] flex flex-col items-center justify-center p-4 text-center transition-all">
+                  <i id="vfStateIcon" class="fa-solid fa-user-check text-emerald-400 text-3xl mb-2"></i>
+                  <span id="vfStateTitle" class="text-xs font-bold text-white">Optimal Lighting</span>
+                  <span id="vfStateSub" class="text-[11px] font-mono text-emerald-300 mt-1">Blur Score: 0.08 (PASS)</span>
+                </div>
+              </div>
+
+              <!-- QR Fallback Card Preview (Hidden initially) -->
+              <div id="vfQrOverlay" class="hidden bg-white rounded-2xl p-4 shadow-2xl border border-slate-200 text-center max-w-[210px]">
+                <svg class="w-36 h-36 mx-auto" viewBox="0 0 100 100" fill="#0f172a">
+                  <rect x="4" y="4" width="28" height="28" rx="4" fill="none" stroke="#0f172a" stroke-width="6"/>
+                  <rect x="12" y="12" width="12" height="12" rx="1"/>
+                  <rect x="68" y="4" width="28" height="28" rx="4" fill="none" stroke="#0f172a" stroke-width="6"/>
+                  <rect x="76" y="12" width="12" height="12" rx="1"/>
+                  <rect x="4" y="68" width="28" height="28" rx="4" fill="none" stroke="#0f172a" stroke-width="6"/>
+                  <rect x="12" y="76" width="12" height="12" rx="1"/>
+                  <rect x="40" y="10" width="8" height="8"/><rect x="52" y="10" width="8" height="8"/>
+                  <rect x="40" y="24" width="14" height="8"/><rect x="40" y="40" width="20" height="20" rx="2" fill="#0d9488"/>
+                  <rect x="10" y="42" width="12" height="8"/><rect x="26" y="48" width="8" height="12"/>
+                  <rect x="68" y="42" width="12" height="8"/><rect x="84" y="48" width="10" height="16"/>
+                  <rect x="42" y="68" width="10" height="10"/><rect x="58" y="74" width="12" height="18"/>
+                  <rect x="78" y="74" width="14" height="10"/><rect x="40" y="84" width="12" height="8"/>
+                </svg>
+                <p class="font-mono text-[11px] font-bold text-navy mt-2">GH-ER-0105</p>
+                <p class="text-[10px] text-slate-500">Wallet / Lockscreen QR Token</p>
+              </div>
+
+              <!-- Warning Toast inside Viewfinder -->
+              <div id="vfWarningPill" class="hidden absolute top-4 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-full bg-amber-500 text-navy text-xs font-extrabold shadow-lg whitespace-nowrap">
+                <i class="fa-solid fa-triangle-exclamation mr-1"></i> Low confidence — switch to QR Fallback
+              </div>
+            </div>
+
+            <!-- Quality Gate Simulator Controls -->
+            <div class="mt-4 pt-4 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-mono text-slate-400 mr-1">QUALITY GATE:</span>
+                <button data-quality="optimal" class="q-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 cursor-pointer">
+                  Optimal Lighting
+                </button>
+                <button data-quality="blur" class="q-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 cursor-pointer">
+                  Severe Blur / Occlusion
+                </button>
+                <button data-quality="mask" class="q-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 cursor-pointer">
+                  Trauma Mask Detected
+                </button>
+              </div>
+
+              <button
+                id="captureExecuteBtn"
+                type="button"
+                class="px-5 py-2.5 rounded-xl bg-crimson hover:bg-red-700 text-white text-xs sm:text-sm font-extrabold shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0"
+              >
+                <i class="fa-solid fa-camera"></i>
+                <span id="captureExecuteLabel">Capture &amp; Queue Scan</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Bystander Zero-PII Confirmation Panel -->
+          <div id="bystanderZeroPiiPanel" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-5 stage-anim">
+            <div class="flex items-start gap-3">
+              <div class="w-10 h-10 rounded-xl bg-emeraldc text-white flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-check text-lg"></i>
+              </div>
+              <div class="flex-1">
+                <h3 class="text-base font-extrabold text-emerald-950">SOS Dispatched to nearest ER / 108 Ambulance</h3>
+                <p class="text-xs sm:text-sm text-emerald-800 mt-1">
+                  Your encrypted incident alert and GPS pin have been transmitted to <b>KIMS Hospital, Bhubaneswar</b>. Under DPDP Zero-PII policy, <b>no personal or medical data is displayed</b> to bystanders.
+                </p>
+                <div class="mt-3 flex flex-wrap items-center gap-2">
+                  <span class="px-2.5 py-1 rounded-md bg-white border border-emerald-200 font-mono text-[11px] font-bold text-emerald-700">
+                    REF: SOS-BBSR-4821
+                  </span>
+                  <button
+                    id="switchToStaffDemoBtn"
+                    type="button"
+                    class="ml-auto px-3.5 py-1.5 rounded-lg bg-navy text-white text-xs font-bold hover:bg-slate-800 cursor-pointer"
+                  >
+                    Switch to Verified Staff View <i class="fa-solid fa-arrow-right ml-1"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Side Panel: Offline Queue & Actions -->
+        <aside class="lg:col-span-4 space-y-4">
+          <!-- SQLite Local Queue Simulator -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-500">SQLite / Hive Local Queue</span>
+              <span id="queueBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                Synced
+              </span>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 font-mono text-[11px] text-slate-700 space-y-1">
+              <div class="flex justify-between"><span>Queued Payloads:</span><b id="queuedCountVal" class="text-navy">0</b></div>
+              <div class="flex justify-between"><span>Encryption:</span><b class="text-tealc">AES-256-GCM</b></div>
+              <div class="flex justify-between"><span>Last Sync:</span><b id="lastSyncVal">Just now</b></div>
+            </div>
+
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div id="syncProgressBar" class="h-full bg-emeraldc transition-all duration-500" style="width: 100%;"></div>
+            </div>
+
+            <button
+              id="restoreSyncBtn"
+              type="button"
+              class="hidden w-full py-2.5 px-4 rounded-xl bg-triage hover:bg-amber-700 text-white text-xs font-extrabold transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <i class="fa-solid fa-rotate"></i>
+              <span>Restore Signal &amp; Auto-Sync</span>
+            </button>
+
+            <p id="queueHelperText" class="text-xs text-slate-500 leading-relaxed">
+              Toggle the top-right status pill to <b>Offline Dead-Zone</b> to simulate rural highway or basement ambulance queueing.
+            </p>
+          </div>
+
+          <!-- Proceed Button (Hospital Staff) -->
+          <div id="staffProceedCard" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+            <h3 class="text-sm font-extrabold text-navy">Ready for Verification Gate</h3>
+            <p class="text-xs text-slate-500">
+              Send captured embedding or QR token to the Human-in-the-Loop ER verification screen.
+            </p>
+            <button
+              id="proceedToVerifyBtn"
+              type="button"
+              class="w-full py-3 px-4 rounded-xl bg-navy hover:bg-slate-800 text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <span>Proceed to Verification</span>
+              <i class="fa-solid fa-arrow-right"></i>
+            </button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- STAGE 3: MATCH VERIFICATION & GOLDEN-HOUR CARD                    -->
+    <!-- ================================================================= -->
+    <section id="stage-3" class="stage-view hidden stage-anim space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <p class="text-xs font-mono font-bold uppercase tracking-wider text-tealc">Stage 3 / 4 • Human-in-the-Loop Gate</p>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-navy tracking-tight">Match Verification &amp; Golden-Hour Card</h2>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="toggleMatchSourceFace" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-navy text-white border border-navy cursor-pointer">
+            ArcFace 512-D (94.2%)
+          </button>
+          <button id="toggleMatchSourceQr" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 cursor-pointer">
+            QR Verified
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left: Verification Gate + Soft-Detail Filters + Mini Audit Log -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 text-center space-y-5">
+            <div class="flex items-center justify-between text-[11px] font-mono text-slate-500">
+              <span id="verifyMethodBadge">ARCFACE 512-D</span>
+              <span class="text-tealc font-bold">HITL REQUIRED</span>
+            </div>
+
+            <!-- Radial Confidence Ring -->
+            <div class="relative w-40 h-40 mx-auto flex items-center justify-center">
+              <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
+                <circle cx="60" cy="60" r="50" fill="none" stroke="#e2e8f0" stroke-width="10" />
+                <circle
+                  id="verifyRingArc"
+                  cx="60" cy="60" r="50"
+                  fill="none" stroke="#0d9488" stroke-width="10" stroke-linecap="round"
+                  stroke-dasharray="314.16" stroke-dashoffset="18.2"
+                  class="transition-all duration-700"
+                />
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center">
+                <span id="verifyRingValue" class="text-2xl font-black font-mono text-navy">94.2%</span>
+                <span id="verifyRingLabel" class="text-[11px] font-semibold text-tealc">Match Score</span>
+              </div>
+            </div>
+
+            <!-- Soft-Detail Fallback Filters -->
+            <div class="text-left bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-2.5">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Soft-Detail Fallback Filters (Unregistered)</p>
+              <div class="grid grid-cols-3 gap-2 text-[11px]">
+                <select class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-medium text-slate-700">
+                  <option>Age: 35–45</option>
+                  <option>Age: 20–35</option>
+                  <option>Age: 45–60</option>
+                </select>
+                <select class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-medium text-slate-700">
+                  <option>Female</option>
+                  <option>Male</option>
+                  <option>Other</option>
+                </select>
+                <select class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-medium text-slate-700">
+                  <option>Patia / KIIT</option>
+                  <option>Jaydev Vihar</option>
+                  <option>NH-16</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Human Confirm Match Button -->
+            <button
+              id="confirmMatchBtn"
+              type="button"
+              class="w-full py-3.5 px-5 rounded-xl bg-emeraldc hover:bg-emerald-700 text-white font-extrabold text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <i class="fa-solid fa-user-check"></i>
+              <span id="confirmMatchBtnText">Human Confirm Match (Audit Logged)</span>
+            </button>
+          </div>
+
+          <!-- Mini Audit Log Drawer -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-500">
+                <i class="fa-solid fa-clipboard-list mr-1"></i> Audit Log Drawer
+              </span>
+              <span id="auditCount" class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">1 entry</span>
+            </div>
+            <ul id="auditLogList" class="space-y-1.5 text-[11px] font-mono text-slate-600 max-h-28 overflow-y-auto">
+              <li class="p-2 rounded-lg bg-slate-50 border border-slate-100 flex justify-between gap-2">
+                <span>[SYS] Biometric candidate fetched</span>
+                <span class="text-slate-400 shrink-0">09:34:12</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Right: Golden-Hour Emergency Medical Card -->
+        <div class="lg:col-span-7 relative bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 overflow-hidden">
+          <!-- Locked Overlay -->
+          <div id="clinicalLockOverlay" class="absolute inset-0 z-20 bg-white/75 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
+            <div class="w-14 h-14 rounded-2xl bg-navy text-white flex items-center justify-center shadow-md mb-3">
+              <i class="fa-solid fa-lock text-xl"></i>
+            </div>
+            <h3 class="text-lg font-extrabold text-navy">Protected Clinical Record Locked</h3>
+            <p class="text-sm text-slate-600 max-w-sm mt-1">
+              Click <b>“Human Confirm Match (Audit Logged)”</b> to unlock Smita Panda’s Golden-Hour medical card.
+            </p>
+          </div>
+
+          <!-- Actual Card Content -->
+          <div id="clinicalCardBody" class="clinical-blur space-y-6">
+            <!-- Header -->
+            <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-5">
+              <div>
+                <div class="inline-flex items-center gap-1.5 text-xs font-bold text-emeraldc mb-1">
+                  <i class="fa-solid fa-circle-check"></i>
+                  <span id="clinicalVerifiedTag">Human Confirmed • Audit Logged</span>
+                </div>
+                <h3 class="text-3xl font-black text-navy tracking-tight">Smita Panda</h3>
+                <p class="font-mono text-xs text-slate-500 mt-1">
+                  ID: <b class="text-navy">GH-ER-0105</b> • Age: <b class="text-navy">42</b> • KIMS Hospital, Bhubaneswar
+                </p>
+              </div>
+              <span class="px-3.5 py-1.5 rounded-full bg-crimson text-white text-xs font-extrabold tracking-wide shadow-sm">
+                TRIAGE: RED (CRITICAL)
+              </span>
+            </div>
+
+            <!-- 4 High-Contrast Critical Callout Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="p-4 rounded-2xl bg-red-50 border border-red-200">
+                <p class="text-[11px] font-mono font-bold uppercase text-crimson">Blood Group</p>
+                <p class="text-3xl font-black text-navy mt-1">O−</p>
+                <p class="text-xs text-red-700 font-medium mt-0.5">Universal red-cell donor (RH Negative)</p>
+              </div>
+
+              <div class="p-4 rounded-2xl bg-red-50 border border-red-200">
+                <p class="text-[11px] font-mono font-bold uppercase text-crimson">Severe Allergies</p>
+                <p class="text-xl font-black text-navy mt-1">Penicillin</p>
+                <p class="text-xs text-red-700 font-bold mt-0.5">Anaphylaxis Risk — Avoid Beta-Lactams</p>
+              </div>
+
+              <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200">
+                <p class="text-[11px] font-mono font-bold uppercase text-triage">Chronic Conditions</p>
+                <p class="text-xl font-black text-navy mt-1">Type 2 Diabetes</p>
+                <p class="text-xs text-amber-800 font-medium mt-0.5">Check point-of-care glucose immediately</p>
+              </div>
+
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <p class="text-[11px] font-mono font-bold uppercase text-slate-500">Cardiac / Implant Status</p>
+                <p class="text-lg font-extrabold text-slate-800 mt-1">Planned / Pending Sync</p>
+                <p class="text-xs text-slate-500 font-medium mt-0.5">Awaiting ABDM FHIR implant summary</p>
+              </div>
+            </div>
+
+            <!-- Action Button -->
+            <button
+              id="triggerSosStageBtn"
+              type="button"
+              class="w-full py-3.5 px-6 rounded-xl bg-crimson hover:bg-red-700 text-white font-extrabold text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <i class="fa-solid fa-tower-broadcast"></i>
+              <span>Trigger Multi-Channel Family SOS</span>
+              <i class="fa-solid fa-arrow-right"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- STAGE 4: FAMILY ESCALATION & LIVE BHUBANESWAR MAP                 -->
+    <!-- ================================================================= -->
+    <section id="stage-4" class="stage-view hidden stage-anim space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <p class="text-xs font-mono font-bold uppercase tracking-wider text-crimson">Stage 4 / 4 • Multi-Channel Escalation</p>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-navy tracking-tight">Family SOS &amp; Live Hospital Route</h2>
+        </div>
+
+        <!-- Real-Time Language Switcher -->
+        <div class="inline-flex items-center gap-1 p-1 bg-white border border-slate-200 rounded-xl shadow-sm self-start sm:self-auto">
+          <button data-sos-lang="en" class="sos-lang-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-navy text-white cursor-pointer">English</button>
+          <button data-sos-lang="or" class="sos-lang-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer">ଓଡ଼ିଆ (Odia)</button>
+          <button data-sos-lang="hi" class="sos-lang-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer">हिन्दी (Hindi)</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left: iPhone Live Notification Mockup -->
+        <div class="lg:col-span-5">
+          <div class="max-w-sm mx-auto bg-navy rounded-[2.4rem] p-3.5 shadow-xl border-4 border-slate-800">
+            <!-- Status Bar -->
+            <div class="flex items-center justify-between px-4 py-1 text-[11px] font-mono text-white mb-2">
+              <span>09:35</span>
+              <div class="w-16 h-4 bg-black rounded-full"></div>
+              <div class="flex items-center gap-1"><i class="fa-solid fa-signal"></i><i class="fa-solid fa-battery-full"></i></div>
+            </div>
+
+            <!-- Notification Body -->
+            <div class="bg-white rounded-2xl p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-crimson bg-red-50 px-2 py-0.5 rounded-full">
+                  <span class="w-1.5 h-1.5 rounded-full bg-crimson animate-pulse"></span>
+                  Live Emergency Alert
+                </span>
+                <span class="font-mono text-[10px] text-slate-400">GH-ER-0105</span>
+              </div>
+
+              <p id="sosAlertMessage" class="text-sm font-bold text-navy leading-snug">
+                EMERGENCY: Smita Panda is under verified Red-triage care at KIMS Hospital, Bhubaneswar. Immediate family consent requested.
+              </p>
+
+              <!-- Channels -->
+              <div class="space-y-1.5 text-xs font-semibold border-y border-slate-100 py-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="flex items-center gap-2 text-slate-700"><i class="fa-solid fa-bell text-tealc"></i> <span id="lblPush">Push Notification Sent</span></span>
+                  <span class="font-mono text-[10px] text-emeraldc">00s</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="flex items-center gap-2 text-slate-700"><i class="fa-brands fa-whatsapp text-emeraldc"></i> <span id="lblWa">WhatsApp Message Delivered</span></span>
+                  <span class="font-mono text-[10px] text-emeraldc">01s</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="flex items-center gap-2 text-slate-700"><i class="fa-solid fa-comment-sms text-blue-600"></i> <span id="lblSms">SMS Delivered</span></span>
+                  <span class="font-mono text-[10px] text-emeraldc">03s</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="flex items-center gap-2 text-slate-700"><span class="w-2 h-2 rounded-full bg-crimson animate-pulse"></span> <span id="lblVoice">Automated Voice Call Ringing</span></span>
+                  <span class="font-mono text-[10px] text-crimson font-bold">LIVE</span>
+                </div>
+              </div>
+
+              <!-- Contact Escalation Status -->
+              <div class="space-y-1.5 text-xs">
+                <div id="c1Card" class="flex items-center justify-between p-2 rounded-xl bg-emerald-50 border border-emerald-200">
+                  <span class="font-bold text-emerald-900">Contact #1 (Spouse)</span>
+                  <span id="c1State" class="font-mono text-[10px] font-bold text-emeraldc">Ringing...</span>
+                </div>
+                <div id="c2Card" class="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200 opacity-75">
+                  <span class="font-bold text-slate-700">Contact #2 (Brother)</span>
+                  <span id="c2State" class="font-mono text-[10px] text-slate-500">Standby (2m)</span>
+                </div>
+                <div id="c3Card" class="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200 opacity-75">
+                  <span class="font-bold text-slate-700">Contact #3 (Parent)</span>
+                  <span id="c3State" class="font-mono text-[10px] text-slate-500">Standby (2m)</span>
+                </div>
+              </div>
+
+              <!-- One-Tap Call -->
+              <button
+                id="callDeskBtn"
+                type="button"
+                class="w-full py-2.5 rounded-xl bg-crimson hover:bg-red-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <i class="fa-solid fa-phone-volume"></i>
+                <span>Call Trauma Desk (108 / ER)</span>
+              </button>
+            </div>
+
+            <!-- Escalation Timer Controls -->
+            <div class="mt-3 p-3 rounded-2xl bg-slate-800 text-white space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">Escalation Timer</span>
+                <span id="timerDisplay" class="font-mono text-lg font-extrabold text-amber-400">02:00</span>
+              </div>
+              <div class="flex gap-2">
+                <button id="btnStartTimer" type="button" class="flex-1 py-1.5 rounded-lg bg-tealc hover:bg-teal-600 text-white text-xs font-bold cursor-pointer">
+                  Start
+                </button>
+                <button id="btnFastForward" type="button" class="flex-1 py-1.5 rounded-lg bg-triage hover:bg-amber-600 text-white text-xs font-bold cursor-pointer">
+                  Fast-Forward 2 Min
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Interactive Bhubaneswar Route Map -->
+        <div class="lg:col-span-7 bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-extrabold text-navy">Bhubaneswar Live Ambulance Corridor</h3>
+              <p class="font-mono text-xs text-slate-500 mt-0.5">
+                Patia / KIIT Square &rarr; KIMS Hospital ER • <span id="liveDistance" class="text-navy font-bold">2.4 km</span>
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="px-3 py-1 rounded-full bg-red-50 text-crimson border border-red-200 font-mono text-xs font-bold">
+                ETA: <span id="liveEta">04:18</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Stylized Bhubaneswar Arterial Map SVG -->
+          <div class="relative w-full h-80 sm:h-[420px] bg-slate-50 overflow-hidden">
+            <svg id="bbsrMapSvg" viewBox="0 0 800 460" class="w-full h-full object-cover" aria-label="Bhubaneswar live ambulance route map">
+              <!-- Subtle park/zone fills -->
+              <rect x="40" y="30" width="180" height="120" rx="20" fill="#ecfdf5" />
+              <rect x="520" y="290" width="220" height="130" rx="24" fill="#f0fdfa" />
+
+              <!-- Arterial Roads -->
+              <g stroke="#e2e8f0" stroke-width="18" stroke-linecap="round">
+                <line x1="0" y1="350" x2="800" y2="300" />
+                <line x1="0" y1="150" x2="800" y2="110" />
+                <line x1="160" y1="0" x2="210" y2="460" />
+                <line x1="410" y1="0" x2="390" y2="460" />
+                <line x1="630" y1="0" x2="660" y2="460" />
+              </g>
+              <g stroke="#ffffff" stroke-width="2" stroke-dasharray="10 10" opacity="0.9">
+                <line x1="0" y1="350" x2="800" y2="300" />
+                <line x1="0" y1="150" x2="800" y2="110" />
+                <line x1="160" y1="0" x2="210" y2="460" />
+                <line x1="410" y1="0" x2="390" y2="460" />
+                <line x1="630" y1="0" x2="660" y2="460" />
+              </g>
+
+              <!-- Landmarks -->
+              <text x="195" y="388" font-family="Inter" font-size="11" font-weight="700" fill="#64748b">Patia Big Bazaar</text>
+              <text x="355" y="220" font-family="Inter" font-size="11" font-weight="700" fill="#64748b">KIIT Square</text>
+              <text x="585" y="92" font-family="Inter" font-size="11" font-weight="700" fill="#0d9488">KIMS Medical Campus</text>
+
+              <!-- Active Curved Ambulance Route -->
+              <path
+                id="ambulanceRoutePath"
+                d="M 190 340 Q 280 280, 395 235 T 640 130"
+                fill="none"
+                stroke="#0d9488"
+                stroke-width="6"
+                stroke-linecap="round"
+                opacity="0.25"
+              />
+              <path
+                d="M 190 340 Q 280 280, 395 235 T 640 130"
+                fill="none"
+                stroke="#0d9488"
+                stroke-width="3.5"
+                stroke-linecap="round"
+                class="route-flow"
+              />
+
+              <!-- Origin Pin -->
+              <g transform="translate(190, 340)">
+                <circle r="10" fill="#0f172a" stroke="#ffffff" stroke-width="3" />
+                <rect x="-46" y="14" width="92" height="20" rx="10" fill="#0f172a" />
+                <text x="0" y="28" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">Accident Site</text>
+              </g>
+
+              <!-- Destination: KIMS Hospital ER -->
+              <g transform="translate(640, 130)">
+                <circle r="20" fill="#dc2626" opacity="0.2" class="pulse-ring" />
+                <circle r="13" fill="#dc2626" stroke="#ffffff" stroke-width="3" />
+                <text x="0" y="4" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="900">ER</text>
+                <rect x="-66" y="18" width="132" height="22" rx="11" fill="#0f172a" />
+                <text x="0" y="33" text-anchor="middle" fill="#2dd4bf" font-size="10" font-weight="700">KIMS Hospital, BBSR</text>
+              </g>
+
+              <!-- Animated Moving 108 Ambulance Marker -->
+              <g id="movingAmbulance" transform="translate(190, 340)">
+                <circle r="16" fill="#0d9488" opacity="0.25" class="pulse-ring" />
+                <rect x="-18" y="-12" width="36" height="24" rx="7" fill="#0f172a" stroke="#2dd4bf" stroke-width="2" />
+                <text x="0" y="4" text-anchor="middle" fill="#2dd4bf" font-family="JetBrains Mono" font-size="9" font-weight="700">108</text>
+              </g>
+            </svg>
+          </div>
+
+          <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-slate-600">
+            <span><i class="fa-solid fa-satellite-dish text-tealc mr-1.5"></i>GPS Telemetry: <b>Simulated Live</b></span>
+            <span><i class="fa-solid fa-truck-medical text-crimson mr-1.5"></i>Unit: <b>OD-02-108-A4</b></span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC                                                     -->
+  <!-- ===================================================================== -->
+  <script>
+    const appState = {
+      step: 1,
+      role: 'hospital', // 'bystander' | 'hospital'
+      authMethod: 'otp',
+      isOnline: true,
+      queuedPayloads: 0,
+      captureMode: 'face', // 'face' | 'qr'
+      matchMode: 'face', // 'face' | 'qr'
+      confirmed: false,
+      timerSec: 120,
+      timerId: null,
+      escalated: false,
+      auditCount: 1,
+      ambulanceProgress: 0
+    };
+
+    const i18n = {
+      en: {
+        msg: 'EMERGENCY: Smita Panda is under verified Red-triage care at KIMS Hospital, Bhubaneswar. Immediate family consent requested.',
+        push: 'Push Notification Sent',
+        wa: 'WhatsApp Message Delivered',
+        sms: 'SMS Delivered',
+        voice: 'Automated Voice Call Ringing'
+      },
+      or: {
+        msg: 'ଜରୁରୀକାଳୀନ: ସ୍ମିତା ପଣ୍ଡା ଭୁବନେଶ୍ୱର KIMS ହସ୍ପିଟାଲରେ ରେଡ୍-ଟ୍ରାୟାଜ୍ ଚିକିତ୍ସାଧୀନ ଅଛନ୍ତି। ତୁରନ୍ତ ପରିବାରର ସମ୍ମତି ଆବଶ୍ୟକ।',
+        push: 'ପୁଶ୍ ନୋଟିଫିକେସନ୍ ପଠାଯାଇଛି',
+        wa: 'ହ୍ୱାଟ୍ସଆପ୍ ମେସେଜ୍ ପହଞ୍ଚିଛି',
+        sms: 'SMS ପହଞ୍ଚିଛି',
+        voice: 'ସ୍ୱୟଂଚାଳିତ ଭଏସ୍ କଲ୍ ଚାଲିଛି'
+      },
+      hi: {
+        msg: 'आपातकाल: स्मिता पांडा का KIMS अस्पताल, भुवनेश्वर में रेड-ट्रायज उपचार चल रहा है। तत्काल पारिवारिक सहमति अपेक्षित है।',
+        push: 'पुश नोटिफिकेशन भेजा गया',
+        wa: 'व्हाट्सएप संदेश प्राप्त हुआ',
+        sms: 'SMS प्राप्त हुआ',
+        voice: 'स्वचालित वॉयस कॉल जारी है'
+      }
+    };
+
+    function notify(text, tone = 'info') {
+      const stack = document.getElementById('toastStack');
+      const palette = {
+        success: 'bg-emerald-600 text-white',
+        warning: 'bg-amber-500 text-navy',
+        danger: 'bg-crimson text-white',
+        info: 'bg-navy text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-bold flex items-center gap-2 transition-all duration-300 ${palette[tone] || palette.info}`;
+      el.innerHTML = `<i class="fa-solid fa-circle-info"></i><span>${text}</span>`;
+      stack.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 250);
+      }, 3000);
+    }
+
+    function addAudit(entry) {
+      const list = document.getElementById('auditLogList');
+      const now = new Date().toLocaleTimeString('en-IN', { hour12: false });
+      const li = document.createElement('li');
+      li.className = 'p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 flex justify-between gap-2';
+      li.innerHTML = `<span>${entry}</span><span class="text-emerald-700 shrink-0">${now}</span>`;
+      list.prepend(li);
+      appState.auditCount += 1;
+      document.getElementById('auditCount').textContent = `${appState.auditCount} entries`;
+    }
+
+    function setStep(num) {
+      appState.step = num;
+      document.querySelectorAll('.stage-view').forEach(s => s.classList.add('hidden'));
+      document.getElementById(`stage-${num}`).classList.remove('hidden');
+
+      document.querySelectorAll('.stepper-btn').forEach(btn => {
+        const s = Number(btn.dataset.step);
+        const badge = btn.querySelector('.step-num');
+        if (s === num) {
+          btn.className = 'stepper-btn px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer bg-navy text-white';
+          badge.className = 'step-num w-5 h-5 rounded-md flex items-center justify-center font-mono text-[11px] font-bold bg-teal-400 text-navy';
+        } else if (s < num) {
+          btn.className = 'stepper-btn px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer bg-teal-50 text-tealc';
+          badge.className = 'step-num w-5 h-5 rounded-md flex items-center justify-center font-mono text-[11px] font-bold bg-tealc text-white';
+        } else {
+          btn.className = 'stepper-btn px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer text-slate-500 hover:bg-slate-100';
+          badge.className = 'step-num w-5 h-5 rounded-md flex items-center justify-center font-mono text-[11px] font-bold bg-slate-200 text-slate-600';
+        }
+      });
+
+      syncRoleUI();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function syncRoleUI() {
+      const isBystander = appState.role === 'bystander';
+      const chip = document.getElementById('headerRoleChip');
+      const bTile = document.getElementById('selectBystander');
+      const hTile = document.getElementById('selectHospital');
+      const proceedBtn = document.getElementById('authProceedBtn');
+      const proceedLbl = document.getElementById('authProceedLabel');
+      const capLbl = document.getElementById('captureExecuteLabel');
+      const staffCard = document.getElementById('staffProceedCard');
+
+      if (isBystander) {
+        chip.innerHTML = `<i class="fa-solid fa-hand-holding-heart text-triage"></i><span>Role: Bystander (Zero-PII)</span>`;
+        bTile.className = 'role-tile text-left p-4 rounded-2xl border-2 border-triage bg-amber-50/50 transition-all cursor-pointer';
+        bTile.querySelector('.role-radio').className = 'role-radio w-4 h-4 rounded-full border-4 border-triage bg-white';
+        hTile.className = 'role-tile text-left p-4 rounded-2xl border-2 border-slate-200 bg-white hover:border-slate-300 transition-all cursor-pointer';
+        hTile.querySelector('.role-radio').className = 'role-radio w-4 h-4 rounded-full border-2 border-slate-300';
+        proceedBtn.className = 'w-full py-3.5 px-6 rounded-xl bg-triage hover:bg-amber-700 text-white font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer';
+        proceedLbl.textContent = 'Enter Edge Capture as Bystander (Zero-PII)';
+        capLbl.textContent = 'Send Anonymous 108 SOS';
+        staffCard.classList.add('opacity-50');
+      } else {
+        chip.innerHTML = `<i class="fa-solid fa-user-doctor text-tealc"></i><span>Role: Verified Staff / 108 EMT</span>`;
+        hTile.className = 'role-tile text-left p-4 rounded-2xl border-2 border-tealc bg-teal-50/50 transition-all cursor-pointer';
+        hTile.querySelector('.role-radio').className = 'role-radio w-4 h-4 rounded-full border-4 border-tealc bg-white';
+        bTile.className = 'role-tile text-left p-4 rounded-2xl border-2 border-slate-200 bg-white hover:border-slate-300 transition-all cursor-pointer';
+        bTile.querySelector('.role-radio').className = 'role-radio w-4 h-4 rounded-full border-2 border-slate-300';
+        proceedBtn.className = 'w-full py-3.5 px-6 rounded-xl bg-tealc hover:bg-teal-700 text-white font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer';
+        proceedLbl.textContent = 'Enter Edge Capture as Verified Hospital Staff';
+        capLbl.textContent = 'Capture & Queue Scan';
+        staffCard.classList.remove('opacity-50');
+        document.getElementById('bystanderZeroPiiPanel').classList.add('hidden');
+      }
+    }
+
+    function updateConnectivityUI() {
+      const btn = document.getElementById('netStatusBtn');
+      const dot = document.getElementById('netPulseDot');
+      const txt = document.getElementById('netStatusText');
+      const sTxt = document.getElementById('netStatusShort');
+      const vfInd = document.getElementById('vfNetIndicator');
+      const vfLat = document.getElementById('vfLatency');
+      const badge = document.getElementById('queueBadge');
+      const bar = document.getElementById('syncProgressBar');
+      const restoreBtn = document.getElementById('restoreSyncBtn');
+
+      if (appState.isOnline) {
+        btn.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold transition-all border cursor-pointer bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        txt.textContent = 'Online • 4G/5G Cloud Sync';
+        sTxt.textContent = 'Online';
+        vfInd.className = 'inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        vfInd.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>4G/5G CLOUD SYNC ACTIVE</span>`;
+        vfLat.textContent = 'LAT: 142ms';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        badge.textContent = 'Synced';
+        bar.className = 'h-full bg-emeraldc transition-all duration-500';
+        bar.style.width = '100%';
+        restoreBtn.classList.add('hidden');
+      } else {
+        btn.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold transition-all border cursor-pointer bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100';
+        dot.className = 'w-2 h-2 rounded-full bg-triage animate-pulse';
+        txt.textContent = 'Offline Dead-Zone • SQLite Local Queue';
+        sTxt.textContent = 'Offline';
+        vfInd.className = 'inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40';
+        vfInd.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span><span>OFFLINE • SQLITE QUEUE</span>`;
+        vfLat.textContent = 'LAT: OFFLINE';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200';
+        badge.textContent = 'Queued Locally';
+        bar.className = 'h-full bg-triage transition-all duration-500';
+        bar.style.width = appState.queuedPayloads > 0 ? '45%' : '20%';
+        if (appState.queuedPayloads > 0) restoreBtn.classList.remove('hidden');
+      }
+      document.getElementById('queuedCountVal').textContent = appState.queuedPayloads;
+    }
+
+    function setMatchMode(mode) {
+      appState.matchMode = mode;
+      const fBtn = document.getElementById('toggleMatchSourceFace');
+      const qBtn = document.getElementById('toggleMatchSourceQr');
+      const arc = document.getElementById('verifyRingArc');
+      const val = document.getElementById('verifyRingValue');
+      const lbl = document.getElementById('verifyRingLabel');
+      const badge = document.getElementById('verifyMethodBadge');
+
+      if (mode === 'face') {
+        fBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-navy text-white border border-navy cursor-pointer';
+        qBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 cursor-pointer';
+        arc.style.strokeDashoffset = '18.2';
+        val.textContent = '94.2%';
+        lbl.textContent = 'Match Score';
+        badge.textContent = 'ARCFACE 512-D';
+      } else {
+        qBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-navy text-white border border-navy cursor-pointer';
+        fBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 cursor-pointer';
+        arc.style.strokeDashoffset = '0';
+        val.textContent = 'QR';
+        lbl.textContent = 'Direct Record';
+        badge.textContent = 'QR VERIFIED';
+      }
+    }
+
+    function updateTimerUI() {
+      const m = String(Math.floor(appState.timerSec / 60)).padStart(2, '0');
+      const s = String(appState.timerSec % 60).padStart(2, '0');
+      document.getElementById('timerDisplay').textContent = `${m}:${s}`;
+
+      if (appState.timerSec <= 0 && !appState.escalated) {
+        appState.escalated = true;
+        clearInterval(appState.timerId);
+        appState.timerId = null;
+
+        document.getElementById('c1Card').className = 'flex items-center justify-between p-2 rounded-xl bg-amber-50 border border-amber-200';
+        document.getElementById('c1State').textContent = 'Unanswered (2m)';
+        document.getElementById('c1State').className = 'font-mono text-[10px] font-bold text-triage';
+
+        document.getElementById('c2Card').className = 'flex items-center justify-between p-2 rounded-xl bg-red-50 border border-red-300';
+        document.getElementById('c2State').textContent = 'Voice Call Active';
+        document.getElementById('c2State').className = 'font-mono text-[10px] font-extrabold text-crimson animate-pulse';
+
+        document.getElementById('c3Card').className = 'flex items-center justify-between p-2 rounded-xl bg-red-50 border border-red-300';
+        document.getElementById('c3State').textContent = 'Voice Call Active';
+        document.getElementById('c3State').className = 'font-mono text-[10px] font-extrabold text-crimson animate-pulse';
+
+        notify('Escalated! Contacts #2 & #3 alerted via automated voice call.', 'warning');
+      }
+    }
+
+    // Animate 108 Ambulance along Bhubaneswar route
+    function startAmbulanceAnimation() {
+      const path = document.getElementById('ambulanceRoutePath');
+      const marker = document.getElementById('movingAmbulance');
+      if (!path || !marker) return;
+      const totalLen = path.getTotalLength();
+
+      setInterval(() => {
+        appState.ambulanceProgress = (appState.ambulanceProgress + 0.0025) % 1;
+        const pt = path.getPointAtLength(appState.ambulanceProgress * totalLen);
+        marker.setAttribute('transform', `translate(${pt.x}, ${pt.y})`);
+      }, 60);
+    }
+
+    // Wire events
+    document.getElementById('brandHomeBtn').addEventListener('click', () => setStep(1));
+    document.querySelectorAll('.stepper-btn').forEach(btn => {
+      btn.addEventListener('click', () => setStep(Number(btn.dataset.step)));
+    });
+
+    document.getElementById('netStatusBtn').addEventListener('click', () => {
+      appState.isOnline = !appState.isOnline;
+      updateConnectivityUI();
+      notify(appState.isOnline ? '4G/5G Cloud Sync restored.' : 'Offline Dead-Zone active. Scans will queue locally.', appState.isOnline ? 'success' : 'warning');
+    });
+
+    // Stage 1: Auth Tabs & OTP
+    document.getElementById('authTabOtp').addEventListener('click', () => {
+      document.getElementById('authTabOtp').className = 'py-2 px-3 rounded-lg text-sm font-bold transition-all bg-white text-navy shadow-sm cursor-pointer';
+      document.getElementById('authTabAbha').className = 'py-2 px-3 rounded-lg text-sm font-bold transition-all text-slate-600 hover:text-navy cursor-pointer';
+      document.getElementById('authFieldLabel').textContent = 'Responder Mobile Number';
+      document.getElementById('authFieldInput').value = '+91 98610 44219';
+    });
+    document.getElementById('authTabAbha').addEventListener('click', () => {
+      document.getElementById('authTabAbha').className = 'py-2 px-3 rounded-lg text-sm font-bold transition-all bg-white text-navy shadow-sm cursor-pointer';
+      document.getElementById('authTabOtp').className = 'py-2 px-3 rounded-lg text-sm font-bold transition-all text-slate-600 hover:text-navy cursor-pointer';
+      document.getElementById('authFieldLabel').textContent = 'ABHA Health ID (14-digit)';
+      document.getElementById('authFieldInput').value = '91-4821-7730-1904';
+    });
+    document.getElementById('sendOtpActionBtn').addEventListener('click', () => {
+      document.getElementById('otpVerifyBox').classList.remove('hidden');
+      notify('Simulated 4-digit OTP sent (Demo mode).', 'info');
+    });
+    document.getElementById('demoFillOtpBtn').addEventListener('click', () => {
+      ['4', '8', '2', '1'].forEach((d, i) => {
+        document.getElementById(`otpDigit${i + 1}`).value = d;
+      });
+      document.getElementById('otpVerifiedPill').classList.remove('hidden');
+      notify('OTP Verified (4821).', 'success');
+    });
+
+    document.getElementById('selectBystander').addEventListener('click', () => {
+      appState.role = 'bystander';
+      syncRoleUI();
+    });
+    document.getElementById('selectHospital').addEventListener('click', () => {
+      appState.role = 'hospital';
+      syncRoleUI();
+    });
+    document.getElementById('authProceedBtn').addEventListener('click', () => setStep(2));
+
+    // Stage 2: Face / QR Toggle
+    document.getElementById('modeFaceBtn').addEventListener('click', () => {
+      appState.captureMode = 'face';
+      document.getElementById('modeFaceBtn').className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-navy text-white transition-all cursor-pointer';
+      document.getElementById('modeQrBtn').className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 transition-all cursor-pointer';
+      document.getElementById('vfFaceOverlay').classList.remove('hidden');
+      document.getElementById('vfQrOverlay').classList.add('hidden');
+    });
+    document.getElementById('modeQrBtn').addEventListener('click', () => {
+      appState.captureMode = 'qr';
+      document.getElementById('modeQrBtn').className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-navy text-white transition-all cursor-pointer';
+      document.getElementById('modeFaceBtn').className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 transition-all cursor-pointer';
+      document.getElementById('vfFaceOverlay').classList.add('hidden');
+      document.getElementById('vfQrOverlay').classList.remove('hidden');
+      document.getElementById('vfWarningPill').classList.add('hidden');
+    });
+
+    // Stage 2: Quality Gate buttons
+    document.querySelectorAll('.q-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const q = btn.dataset.quality;
+        const oval = document.getElementById('vfOvalFrame');
+        const icon = document.getElementById('vfStateIcon');
+        const title = document.getElementById('vfStateTitle');
+        const sub = document.getElementById('vfStateSub');
+        const warn = document.getElementById('vfWarningPill');
+
+        if (q === 'optimal') {
+          oval.className = 'w-44 h-60 sm:w-52 sm:h-68 rounded-[50%] border-2 border-emerald-400 shadow-[0_0_30px_rgba(16,185,129,0.2)] flex flex-col items-center justify-center p-4 text-center transition-all';
+          icon.className = 'fa-solid fa-user-check text-emerald-400 text-3xl mb-2';
+          title.textContent = 'Optimal Lighting';
+          sub.textContent = 'Blur Score: 0.08 (PASS)';
+          sub.className = 'text-[11px] font-mono text-emerald-300 mt-1';
+          warn.classList.add('hidden');
+        } else if (q === 'blur') {
+          oval.className = 'w-44 h-60 sm:w-52 sm:h-68 rounded-[50%] border-2 border-amber-400 shadow-[0_0_30px_rgba(245,158,11,0.25)] flex flex-col items-center justify-center p-4 text-center transition-all';
+          icon.className = 'fa-solid fa-eye-slash text-amber-400 text-3xl mb-2';
+          title.textContent = 'Severe Blur / Occlusion';
+          sub.textContent = 'Blur Score: 0.76 (FAIL)';
+          sub.className = 'text-[11px] font-mono text-amber-300 mt-1';
+          warn.classList.remove('hidden');
+        } else {
+          oval.className = 'w-44 h-60 sm:w-52 sm:h-68 rounded-[50%] border-2 border-crimson shadow-[0_0_30px_rgba(220,38,38,0.25)] flex flex-col items-center justify-center p-4 text-center transition-all';
+          icon.className = 'fa-solid fa-head-side-mask text-red-400 text-3xl mb-2';
+          title.textContent = 'Trauma Mask Detected';
+          sub.textContent = 'Use QR or Soft-Detail';
+          sub.className = 'text-[11px] font-mono text-red-300 mt-1';
+          warn.classList.remove('hidden');
+        }
+      });
+    });
+
+    // Stage 2: Capture & Offline Queue
+    document.getElementById('captureExecuteBtn').addEventListener('click', () => {
+      if (!appState.isOnline) {
+        appState.queuedPayloads += 1;
+        updateConnectivityUI();
+        notify('Offline! Encrypted payload saved to SQLite local queue.', 'warning');
+      } else {
+        document.getElementById('lastSyncVal').textContent = new Date().toLocaleTimeString('en-IN', { hour12: false });
+        notify('Encrypted payload captured and transmitted.', 'success');
+      }
+
+      if (appState.role === 'bystander') {
+        document.getElementById('bystanderZeroPiiPanel').classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('restoreSyncBtn').addEventListener('click', () => {
+      appState.isOnline = true;
+      appState.queuedPayloads = 0;
+      document.getElementById('lastSyncVal').textContent = new Date().toLocaleTimeString('en-IN', { hour12: false });
+      updateConnectivityUI();
+      notify('Signal restored — queued SQLite scans auto-synced!', 'success');
+    });
+
+    document.getElementById('switchToStaffDemoBtn').addEventListener('click', () => {
+      appState.role = 'hospital';
+      syncRoleUI();
+      setStep(3);
+    });
+
+    document.getElementById('proceedToVerifyBtn').addEventListener('click', () => {
+      setMatchMode(appState.captureMode);
+      setStep(3);
+    });
+
+    // Stage 3: Verification Gate
+    document.getElementById('toggleMatchSourceFace').addEventListener('click', () => setMatchMode('face'));
+    document.getElementById('toggleMatchSourceQr').addEventListener('click', () => setMatchMode('qr'));
+    document.getElementById('confirmMatchBtn').addEventListener('click', () => {
+      appState.confirmed = true;
+      document.getElementById('clinicalLockOverlay').classList.add('hidden');
+      document.getElementById('clinicalCardBody').classList.remove('clinical-blur');
+      document.getElementById('clinicalCardBody').classList.add('clinical-clear');
+      document.getElementById('confirmMatchBtnText').textContent = 'Confirmed & Unlocked (Audit Logged)';
+      addAudit('[ER-STAFF] Human confirmed GH-ER-0105');
+      notify('Human confirmation recorded. Golden-Hour Card unlocked.', 'success');
+    });
+    document.getElementById('triggerSosStageBtn').addEventListener('click', () => {
+      setStep(4);
+      notify('Multi-channel family SOS alerts dispatched!', 'success');
+    });
+
+    // Stage 4: Language Switcher
+    document.querySelectorAll('.sos-lang-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const lang = btn.dataset.sosLang;
+        document.querySelectorAll('.sos-lang-btn').forEach(b => {
+          b.className = 'sos-lang-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer';
+        });
+        btn.className = 'sos-lang-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-navy text-white cursor-pointer';
+        const t = i18n[lang];
+        document.getElementById('sosAlertMessage').textContent = t.msg;
+        document.getElementById('lblPush').textContent = t.push;
+        document.getElementById('lblWa').textContent = t.wa;
+        document.getElementById('lblSms').textContent = t.sms;
+        document.getElementById('lblVoice').textContent = t.voice;
+      });
+    });
+
+    // Stage 4: Timer & Call
+    document.getElementById('btnStartTimer').addEventListener('click', () => {
+      if (appState.timerId || appState.escalated) return;
+      appState.timerId = setInterval(() => {
+        if (appState.timerSec > 0) {
+          appState.timerSec -= 1;
+          updateTimerUI();
+        }
+      }, 1000);
+      notify('2-minute escalation countdown started.', 'info');
+    });
+    document.getElementById('btnFastForward').addEventListener('click', () => {
+      appState.timerSec = 0;
+      updateTimerUI();
+    });
+    document.getElementById('callDeskBtn').addEventListener('click', () => {
+      notify('Connecting simulated call to KIMS Trauma Desk (108 / ER)...', 'danger');
+    });
+
+    // Initialize
+    setStep(1);
+    updateConnectivityUI();
+    startAmbulanceAnimation();
+  </script>
+</body>
+</html>
